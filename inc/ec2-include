@@ -9,13 +9,26 @@ if [ ! $? -eq 0 ] ; then
   exit 1
 fi
 
-CURL_META_DATA="curl --retry 3 --silent --show-error --fail -L http://169.254.169.254/latest"
 
-INSTANCE_ID=$($CURL_META_DATA/meta-data/instance-id)
-REGION=$($CURL_META_DATA/dynamic/instance-identity/document|grep region|awk -F\" '{print $4}')
-AVAILABILITY_ZONE=$($CURL_META_DATA/meta-data/placement/availability-zone)
-PUBLIC_IP=$($CURL_META_DATA/meta-data/public-ipv4)
-PRIVATE_IP=$($CURL_META_DATA/meta-data/local-ipv4)
+#CURL_META_DATA="curl --retry 3 --silent --show-error --fail -L http://169.254.169.254/latest"
+
+## Amazon linux 2
+#INSTANCE_ID=$($CURL_META_DATA/meta-data/instance-id)
+#REGION=$($CURL_META_DATA/dynamic/instance-identity/document|grep region|awk -F\" '{print $4}')
+#AVAILABILITY_ZONE=$($CURL_META_DATA/meta-data/placement/availability-zone)
+#PUBLIC_IP=$($CURL_META_DATA/meta-data/public-ipv4)
+#PRIVATE_IP=$($CURL_META_DATA/meta-data/local-ipv4)
+
+##Amazon linux 2023 and later
+# Get a token to access instance metadata service
+TOKEN=$(curl --retry 3 --silent --show-error --fail --request PUT "http://169.254.169.254/latest/api/token" --header "X-aws-ec2-metadata-token-ttl-seconds: 3600")
+
+INSTANCE_ID=$(curl --retry 3 --silent --show-error -s http://169.254.169.254/latest/meta-data/instance-id --header "X-aws-ec2-metadata-token: $TOKEN")
+REGION=$(curl --retry 3 --silent --show-error -s http://169.254.169.254/latest/meta-data/placement/region --header "X-aws-ec2-metadata-token: $TOKEN")
+AVAILABILITY_ZONE=$(curl --retry 3 --silent --show-error --fail -s http://169.254.169.254/latest/meta-data/placement/availability-zone --header "X-aws-ec2-metadata-token: $TOKEN")
+PUBLIC_IP=$(curl --retry 3 --silent --show-error --fail -s http://169.254.169.254/latest/meta-data/public-ipv4 --header "X-aws-ec2-metadata-token: $TOKEN")
+PRIVATE_IP=$(curl --retry 3 --silent --show-error --fail -s http://169.254.169.254/latest/meta-data/local-ipv4 --header "X-aws-ec2-metadata-token: $TOKEN")
+
 
 echo "Setting AWS CLI Region to $REGION"
 $(aws configure set region $REGION)
